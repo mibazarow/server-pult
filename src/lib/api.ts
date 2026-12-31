@@ -32,6 +32,7 @@ export type LlmStatus = {
 
 export type ModelInfo = {
   id: string;
+  label?: string;
   reasoning: boolean;
   engine: string;
   vision: boolean;
@@ -67,8 +68,6 @@ export const saveProfile = (p: {
 
 export const loadProfile = () => invoke<Profile | null>("load_profile");
 export const getPassword = (user: string) => invoke<string | null>("get_password", { user });
-export const saveApiKey = (key: string) => invoke("save_api_key", { key });
-export const getApiKey = () => invoke<string | null>("get_api_key");
 
 // --- LLM ---
 export const systemStatus = () => invoke<SystemStatus>("system_status");
@@ -88,6 +87,19 @@ export const runImage = (p: {
   upscale?: boolean;
   uncensored?: boolean;
 }) => invoke<{ job_id: string }>("run_image", p);
+
+export const runImageImg2Img = (p: {
+  imageBase64: string;
+  prompt: string;
+  negative?: string;
+  width?: number;
+  height?: number;
+  steps?: number;
+  cfg?: number;
+  strength?: number;
+  upscale?: boolean;
+  uncensored?: boolean;
+}) => invoke<{ job_id: string }>("run_image_img2img", p);
 
 export const runMusic = (p: {
   caption: string;

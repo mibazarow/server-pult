@@ -82,9 +82,10 @@ export default function Llm() {
 
   function switchTo(m: ModelInfo) {
     if (status?.running && status.model === m.id) return;
+    const name = m.label ?? m.id;
     const title = status?.running
-      ? `Выгрузить «${status.model}» и загрузить «${m.id}»?`
-      : `Загрузить «${m.id}»?`;
+      ? `Выгрузить «${status.model}» и загрузить «${name}»?`
+      : `Загрузить «${name}»?`;
     setPending({ title, action: () => doStart(m) });
   }
 
@@ -136,7 +137,7 @@ export default function Llm() {
           <Card title={`Модели (${models.length})`}>
             <div className="divide-y divide-neutral-100">
               {models.map((m) => {
-                const current = status?.running && status.model === m.id;
+                const current = status?.running && (status.model === m.id || status.model === m.label);
                 const loading = busy === m.id;
                 return (
                   <button
@@ -152,9 +153,12 @@ export default function Llm() {
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">
-                        {m.id}
+                        {m.label ?? m.id}
                         {current && <span className="text-sky-600"> — загружена</span>}
                       </div>
+                      {m.label && m.label !== m.id && (
+                        <div className="text-[11px] text-neutral-400 truncate">{m.id}</div>
+                      )}
                       <div className="flex gap-1 mt-1">
                         <Badge>{m.engine}</Badge>
                         {m.reasoning && <Badge tone="sky">reasoning</Badge>}

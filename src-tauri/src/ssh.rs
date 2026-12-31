@@ -29,6 +29,18 @@ pub async fn exec(
     password: &str,
     command: &str,
 ) -> Result<SshOutput, String> {
+    exec_with_stdin(host, port, user, password, command, &[]).await
+}
+
+/// То же, но с данными на stdin (например, base64 входной картинки).
+pub async fn exec_with_stdin(
+    host: &str,
+    port: u16,
+    user: &str,
+    password: &str,
+    command: &str,
+    stdin: &[u8],
+) -> Result<SshOutput, String> {
     let config = Arc::new(client::Config::default());
     let mut session = client::connect(config, (host.to_string(), port), ClientHandler)
         .await
@@ -50,6 +62,17 @@ pub async fn exec(
         .exec(true, command)
         .await
         .map_err(|e| format!("не удалось выполнить команду: {e}"))?;
+
+    if !stdin.is_empty() {
+        channel
+            .data_bytes(stdin.to_vec())
+            .await
+            .map_err(|e| format!("не удалось передать данные на сервер: {e}"))?;
+    }
+    channel
+        .eof()
+        .await
+        .map_err(|e| format!("не удалось закрыть stdin: {e}"))?;
 
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();

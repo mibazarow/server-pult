@@ -8,12 +8,6 @@ pub struct ChatMessage {
     pub content: String,
 }
 
-fn api_key() -> Result<String, String> {
-    crate::secrets::get_api_key()?
-        .filter(|k| !k.is_empty())
-        .ok_or_else(|| "Ключ LLM API не задан — открой «Настройки» и впиши ключ".to_string())
-}
-
 /// Потоковый чат через OpenAI-совместимый API сервера.
 /// Шлёт события в окно: "chat://token", "chat://done", "chat://error".
 #[tauri::command]
@@ -33,19 +27,21 @@ pub async fn chat_stream(
         .collect();
 
     let body = serde_json::json!({
-        "model": "local",
+        "model": "LLM_LOCAL_SERVER",
         "messages": msgs,
         "stream": true,
         "temperature": temperature.unwrap_or(0.7),
         "max_tokens": max_tokens.unwrap_or(1024)
     });
 
+    // Сервер LLM отдаёт /v1 без авторизации и только из локальной сети.
     let client = reqwest::Client::new();
-    let key = api_key()?;
-    let resp = client
-        .post(&url)
-        .header("Authorization", format!("Bearer {key}"))
-        .json(&body)
+    let key = crate::secrets::get_api_key().ok().flatten();
+    let mut req = client.post(&url).json(&body);
+    if let Some(k) = key {
+        req = req.header("Authorization", format!("Bearer {k}"));
+    }
+    let resp = req
         .send()
         .await
         .map_err(|e| format!("запрос не ушёл: {e}"))?;

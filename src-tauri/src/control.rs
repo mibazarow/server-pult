@@ -88,6 +88,70 @@ pub async fn run_image(
 }
 
 #[tauri::command]
+pub async fn run_image_img2img(
+    app: tauri::AppHandle,
+    image_base64: String,
+    prompt: String,
+    negative: Option<String>,
+    width: Option<u32>,
+    height: Option<u32>,
+    steps: Option<u32>,
+    cfg: Option<f32>,
+    strength: Option<f32>,
+    upscale: Option<bool>,
+    uncensored: Option<bool>,
+) -> Result<serde_json::Value, String> {
+    let payload = image_base64
+        .split_once(',')
+        .map(|(_, body)| body)
+        .unwrap_or(image_base64.as_str());
+    if payload.is_empty() {
+        return Err("не выбрана входная картинка".into());
+    }
+    if payload.len() > 32 * 1024 * 1024 {
+        return Err("картинка слишком большая (максимум ~24 МБ)".into());
+    }
+
+    let pb = STANDARD.encode(prompt.as_bytes());
+    let nb = STANDARD.encode(negative.unwrap_or_default().as_bytes());
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis();
+    let remote = format!("/tmp/serverpult/img2img-{stamp}.png");
+    let strength = strength.unwrap_or(0.6).clamp(0.05, 0.95);
+    let up = if upscale.unwrap_or(false) { 1 } else { 0 };
+    let unc = if uncensored.unwrap_or(false) { 1 } else { 0 };
+
+    let cmd = format!(
+        "mkdir -p /tmp/serverpult && base64 -d > {} && bash /opt/kilo-tools/control/image.sh {} {} {} {} {} {} {} {} {} {:.3}",
+        shq(&remote),
+        shq(&pb),
+        shq(&nb),
+        width.unwrap_or(1024),
+        height.unwrap_or(1024),
+        steps.unwrap_or(30),
+        cfg.unwrap_or(4.0),
+        up,
+        unc,
+        shq(&remote),
+        strength
+    );
+
+    let (host, port, user, password) = connection(&app)?;
+    let out = ssh::exec_with_stdin(
+        &host,
+        port,
+        &user,
+        &password,
+        &cmd,
+        payload.as_bytes(),
+    )
+    .await?;
+    parse(&out)
+}
+
+#[tauri::command]
 pub async fn run_music(
     app: tauri::AppHandle,
     caption: String,
@@ -179,7 +243,7 @@ pub async fn job_cancel(app: tauri::AppHandle, id: String) -> Result<serde_json:
     parse(&out)
 }
 
-/// Скачать результат задания на мак в ~/Downloads/generated и удалить его на сервере.
+/// Скачать результат задания в ~/Downloads/generated и удалить его на сервере.
 #[tauri::command]
 pub async fn job_download(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
     let st_out = run(

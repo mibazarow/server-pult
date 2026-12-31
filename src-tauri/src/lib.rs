@@ -6,7 +6,7 @@ mod ssh;
 
 use profile::Profile;
 
-/// Собрать параметры подключения из сохранённого профиля + Keychain.
+/// Собрать параметры подключения из сохранённого профиля + системного хранилища секретов.
 pub(crate) fn connection(
     app: &tauri::AppHandle,
 ) -> Result<(String, u16, String, String), String> {
@@ -49,7 +49,7 @@ async fn test_saved_connection(
     user: String,
 ) -> Result<String, String> {
     let password = secrets::get_password(&user)?
-        .ok_or_else(|| "пароль не сохранён в Keychain".to_string())?;
+        .ok_or_else(|| "пароль не сохранён в системном хранилище секретов".to_string())?;
     test_connection(host, port, user, password).await
 }
 
@@ -94,19 +94,6 @@ fn get_password(user: String) -> Result<Option<String>, String> {
     secrets::get_password(&user)
 }
 
-#[tauri::command]
-fn save_api_key(key: String) -> Result<(), String> {
-    if key.is_empty() {
-        return Ok(());
-    }
-    secrets::set_api_key(&key)
-}
-
-#[tauri::command]
-fn get_api_key() -> Result<Option<String>, String> {
-    secrets::get_api_key()
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -117,14 +104,13 @@ pub fn run() {
             save_profile,
             load_profile,
             get_password,
-            save_api_key,
-            get_api_key,
             control::system_status,
             control::llm_status,
             control::llm_list,
             control::llm_start,
             control::llm_stop,
             control::run_image,
+            control::run_image_img2img,
             control::run_music,
             control::run_sfx,
             control::job_status,

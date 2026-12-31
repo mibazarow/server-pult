@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  getApiKey,
   getPassword,
   loadProfile,
-  saveApiKey,
   saveProfile,
   testConnection,
   type Profile,
@@ -22,7 +20,6 @@ export default function Settings() {
   const [user, setUser] = useState("mb");
   const [password, setPassword] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
-  const [apiKey, setApiKey] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   useEffect(() => {
@@ -39,11 +36,6 @@ export default function Settings() {
         }
       })
       .catch((e) => setStatus({ kind: "err", text: String(e) }));
-    getApiKey()
-      .then((k) => {
-        if (k) setApiKey(k);
-      })
-      .catch(() => {});
   }, []);
 
   async function onTest() {
@@ -60,9 +52,8 @@ export default function Settings() {
     setStatus({ kind: "busy", text: "Сохраняю профиль…" });
     try {
       await saveProfile({ host, port, user, password });
-      await saveApiKey(apiKey);
       setHasPassword(password.length > 0);
-      setStatus({ kind: "ok", text: "Профиль сохранён (пароль и ключ — в Keychain)" });
+      setStatus({ kind: "ok", text: "Профиль сохранён (пароль — в системном хранилище)" });
     } catch (e) {
       setStatus({ kind: "err", text: String(e) });
     }
@@ -72,7 +63,7 @@ export default function Settings() {
     <div className="max-w-xl">
       <h1 className="text-xl font-semibold mb-1">Настройки</h1>
       <p className="text-sm text-neutral-500 mb-5">
-        Профиль сервера. Пароль хранится в macOS Keychain, не в файле.
+        Профиль сервера. Пароль хранится в системном хранилище секретов (Keychain / Secret Service), не в файле.
       </p>
 
       <div className="space-y-3">
@@ -109,17 +100,7 @@ export default function Settings() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={hasPassword ? "сохранён в Keychain" : ""}
-          />
-        </Field>
-
-        <Field label="Ключ LLM API (для чата)">
-          <input
-            className={input}
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="если пусто — встроенный по умолчанию"
+            placeholder={hasPassword ? "сохранён в системном хранилище" : ""}
           />
         </Field>
       </div>

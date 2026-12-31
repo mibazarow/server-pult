@@ -4,7 +4,7 @@
 
 ## Что это
 
-**ServerPult** — настольное приложение (macOS, Tauri 2) для управления домашним
+**ServerPult** — настольное приложение (macOS и Linux, Tauri 2) для управления домашним
 ИИ-сервером по локальной сети: запуск/переключение LLM, чат, генерация картинок/музыки/звуков,
 дашборд железа и логи. Репозиторий содержит **только клиент**; серверные скрипты живут на
 сервере (в репо их нет — чтобы не тащить секреты и хостовые пути).
@@ -15,7 +15,7 @@
 
 - Tauri 2, Rust (edition 2021), фронтенд React 19 + TypeScript + Vite + **Tailwind v4** (только светлая тема).
 - Сборка: `pnpm install`, `pnpm tauri dev`, `pnpm tauri build`.
-- Ключевые Rust-крейты: `russh` 0.63 (SSH), `keyring` 4 (Keychain), `reqwest` (чат-стриминг), `base64`, `tokio`.
+- Ключевые Rust-крейты: `russh` 0.63 (SSH), `keyring` 4 с feature `v1` (macOS Keychain / Linux Secret Service), `reqwest` (чат-стриминг), `base64`, `tokio`.
 
 ## Структура
 
@@ -28,9 +28,9 @@ src/                     фронтенд
   lib/api.ts             все invoke()-обёртки и типы
   lib/format.ts          форматирование чисел/длительностей
 src-tauri/src/
-  lib.rs                 команды Tauri, connection() из профиля+Keychain
+  lib.rs                 команды Tauri, connection() из профиля+системного хранилища секретов
   ssh.rs                 russh: exec(host,port,user,password,command) -> SshOutput
-  secrets.rs             Keychain: пароль (account=user) и ключ API (account="llm-api-key")
+  secrets.rs             системное хранилище секретов: пароль (account=user) и ключ API (account="llm-api-key")
   profile.rs             профиль (host/port/user) в app_config_dir/profile.json
   control.rs             команды: system/llm/задания/logs, job_download
   chat.rs                chat_stream: SSE-стриминг, события в окно
@@ -74,7 +74,10 @@ src-tauri/src/
   `chat://token|done|error`; фронт слушает через `@tauri-apps/api/event`.
 - **Скачивание результата:** `base64 -w0 <файл>` по SSH, декод в Rust, запись в `~/Downloads/generated`.
 - **Секреты:** в репозитории быть не должно ни ключей, ни IP. Ключ API задаётся в «Настройках»
-  и хранится в Keychain (`ServerPult` / `llm-api-key`). Никаких дефолтных ключей в коде.
+  и хранится в системном хранилище секретов (`ServerPult` / `llm-api-key`: Keychain на macOS,
+  Secret Service на Linux). Никаких дефолтных ключей в коде.
+- **Linux-хранилище секретов:** `keyring` должен собираться с feature `v1` (zbus Secret Service);
+  нужен запущенный D-Bus и gnome-keyring/KWallet. Без них сохранение пароля вернёт ошибку.
 - **macOS «Локальная сеть»:** без ключа `NSLocalNetworkUsageDescription` в `src-tauri/Info.plist`
   приложение не получает доступ к LAN и падает с `No route to host (os error 65)` — при том что
   `ssh`/`ping` из Терминала работают. Ключ уже добавлен; разрешение выдаётся в «Системные
